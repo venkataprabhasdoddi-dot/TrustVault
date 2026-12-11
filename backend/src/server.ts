@@ -6,8 +6,10 @@ async function bootstrap() {
   await connectDatabase(env.mongodbUri);
   const app = createApp();
 
-  const server = app.listen(env.port, () => {
-    console.log(`TrustVault backend listening on port ${env.port} (${env.nodeEnv})`);
+  const PORT = process.env.PORT || env.port || 5000;
+
+  const server = app.listen(Number(PORT), '0.0.0.0', () => {
+    console.log(`TrustVault backend running on port ${PORT} (${env.nodeEnv})`);
   });
 
   const shutdown = async () => {

@@ -5,7 +5,7 @@
   "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc",
     "postinstall": "tsc -p tsconfig.json",
     "prestart": "node -e \"if(!require('fs').existsSync('dist/server.js'))require('child_process').execFileSync(process.execPath,['./node_modules/typescript/bin/tsc','-p','tsconfig.json'],{stdio:'inherit'})\"",
     "start": "node dist/server.js",
