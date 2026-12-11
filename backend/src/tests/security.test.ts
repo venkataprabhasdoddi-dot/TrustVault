@@ -649,4 +649,78 @@ describe('TrustVault Security Guarantees (G1 - G5) & Adversarial Integration Tes
       expect(auditRes.body.logs.length).toBeGreaterThanOrEqual(4);
     });
   });
+
+  // =========================================================================
+  // CORS PREFLIGHT & CROSS-ORIGIN CREDENTIAL VERIFICATION
+  // =========================================================================
+  describe('CORS & Preflight Enforcement', () => {
+    const vercelOrigin = 'https://trust-vault-fcjrcv8yr-prabhas10.vercel.app';
+
+    it('handles OPTIONS preflight for /auth/register and /api/auth/register from Vercel origin', async () => {
+      for (const path of ['/auth/register', '/api/auth/register']) {
+        const res = await request(app)
+          .options(path)
+          .set('Origin', vercelOrigin)
+          .set('Access-Control-Request-Method', 'POST')
+          .set('Access-Control-Request-Headers', 'Content-Type, Authorization, X-CSRF-Token');
+
+        expect(res.status).toBe(204);
+        expect(res.headers['access-control-allow-origin']).toBe(vercelOrigin);
+        expect(res.headers['access-control-allow-credentials']).toBe('true');
+        expect(res.headers['access-control-allow-methods']).toContain('POST');
+        expect(res.headers['access-control-allow-methods']).toContain('PUT');
+        expect(res.headers['access-control-allow-methods']).toContain('OPTIONS');
+        expect(res.headers['access-control-allow-headers']).toContain('Content-Type');
+        expect(res.headers['access-control-allow-headers']).toContain('Authorization');
+      }
+    });
+
+    it('allows POST /auth/register, POST /auth/login, and cookie-authenticated GET /auth/me with CORS credentials', async () => {
+      const agent = request.agent(app);
+
+      const regRes = await agent
+        .post('/auth/register')
+        .set('Origin', vercelOrigin)
+        .send({
+          name: 'Vercel Tester',
+          email: 'vercel@trustvault.test',
+          password: 'SecurePass123!'
+        });
+
+      expect(regRes.status).toBe(201);
+      expect(regRes.headers['access-control-allow-origin']).toBe(vercelOrigin);
+      expect(regRes.headers['access-control-allow-credentials']).toBe('true');
+
+      const loginRes = await agent
+        .post('/auth/login')
+        .set('Origin', vercelOrigin)
+        .send({
+          email: 'vercel@trustvault.test',
+          password: 'SecurePass123!'
+        });
+
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.headers['access-control-allow-origin']).toBe(vercelOrigin);
+      expect(loginRes.headers['access-control-allow-credentials']).toBe('true');
+      expect(loginRes.headers['set-cookie']?.[0]).toContain('HttpOnly');
+
+      const meRes = await agent
+        .get('/auth/me')
+        .set('Origin', vercelOrigin);
+
+      expect(meRes.status).toBe(200);
+      expect(meRes.headers['access-control-allow-origin']).toBe(vercelOrigin);
+      expect(meRes.headers['access-control-allow-credentials']).toBe('true');
+      expect(meRes.body.user.email).toBe('vercel@trustvault.test');
+    });
+
+    it('blocks disallowed origins without returning Access-Control-Allow-Origin', async () => {
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Origin', 'https://evil-attacker.example.com');
+
+      expect(res.status).toBe(403);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+  });
 });
